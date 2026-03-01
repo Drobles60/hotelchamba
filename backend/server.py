@@ -56,6 +56,13 @@ app.include_router(housekeeping_router)
 app.include_router(audit_router)
 
 
+from seed import seed
+
+@app.on_event("startup")
+async def startup_event():
+    print("Running startup seed for mongomock...")
+    await seed()
+
 @app.get("/api")
 async def root():
     return {"message": "Casa Alma Hotel API", "version": "1.0.0"}

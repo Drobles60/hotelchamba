@@ -1,30 +1,15 @@
-from pymongo import MongoClient
+from database import db
 import bcrypt
 import uuid
+import asyncio
 from datetime import datetime, timezone
-from dotenv import load_dotenv
-from pathlib import Path
-import os
 
-load_dotenv(Path(__file__).parent / '.env')
-
-client = MongoClient(os.environ['MONGO_URL'])
-db = client[os.environ['DB_NAME']]
-
-
-def seed():
+async def seed():
     print("Seeding database...")
-
-    # Clear existing data
-    for col in ['users', 'room_types', 'rooms', 'amenities', 'room_type_amenities',
-                'room_amenities', 'rates', 'seasons', 'date_overrides', 'reservations',
-                'invoices', 'payments', 'settings', 'products', 'consumptions',
-                'housekeeping', 'service_charges', 'audit_logs', 'user_sessions']:
-        db[col].delete_many({})
 
     # Admin user
     admin_hash = bcrypt.hashpw("admin123".encode(), bcrypt.gensalt()).decode()
-    db.users.insert_one({
+    await db.users.insert_one({
         "id": str(uuid.uuid4()),
         "email": "admin@casaalma.com",
         "password_hash": admin_hash,
@@ -34,7 +19,7 @@ def seed():
     })
 
     recep_hash = bcrypt.hashpw("recepcion123".encode(), bcrypt.gensalt()).decode()
-    db.users.insert_one({
+    await db.users.insert_one({
         "id": str(uuid.uuid4()),
         "email": "recepcion@casaalma.com",
         "password_hash": recep_hash,
@@ -52,7 +37,7 @@ def seed():
     ]
     for t in types:
         t["created_at"] = datetime.now(timezone.utc).isoformat()
-    db.room_types.insert_many(types)
+    await db.room_types.insert_many(types)
 
     # Amenities
     amenities = [
@@ -69,7 +54,7 @@ def seed():
     ]
     for a in amenities:
         a["created_at"] = datetime.now(timezone.utc).isoformat()
-    db.amenities.insert_many(amenities)
+    await db.amenities.insert_many(amenities)
 
     # Room type amenity templates
     templates = [
@@ -80,7 +65,7 @@ def seed():
     ]
     for rt_id, am_ids in templates:
         for am_id in am_ids:
-            db.room_type_amenities.insert_one({
+            await db.room_type_amenities.insert_one({
                 "id": str(uuid.uuid4()), "room_type_id": rt_id, "amenity_id": am_id
             })
 
@@ -89,18 +74,38 @@ def seed():
         {"number": "101", "floor": 1, "room_type_id": "rt-individual", "capacity": 1, "status": "disponible"},
         {"number": "102", "floor": 1, "room_type_id": "rt-individual", "capacity": 1, "status": "disponible"},
         {"number": "103", "floor": 1, "room_type_id": "rt-doble", "capacity": 2, "status": "disponible"},
+        {"number": "104", "floor": 1, "room_type_id": "rt-individual", "capacity": 1, "status": "disponible"},
+        {"number": "105", "floor": 1, "room_type_id": "rt-doble", "capacity": 2, "status": "disponible"},
+        {"number": "106", "floor": 1, "room_type_id": "rt-doble", "capacity": 2, "status": "disponible"},
+        {"number": "107", "floor": 1, "room_type_id": "rt-familiar", "capacity": 4, "status": "disponible"},
         {"number": "201", "floor": 2, "room_type_id": "rt-doble", "capacity": 2, "status": "disponible"},
         {"number": "202", "floor": 2, "room_type_id": "rt-doble", "capacity": 2, "status": "disponible"},
         {"number": "203", "floor": 2, "room_type_id": "rt-familiar", "capacity": 4, "status": "disponible"},
+        {"number": "204", "floor": 2, "room_type_id": "rt-individual", "capacity": 1, "status": "disponible"},
+        {"number": "205", "floor": 2, "room_type_id": "rt-doble", "capacity": 2, "status": "disponible"},
+        {"number": "206", "floor": 2, "room_type_id": "rt-familiar", "capacity": 4, "status": "disponible"},
+        {"number": "207", "floor": 2, "room_type_id": "rt-suite", "capacity": 2, "status": "disponible"},
         {"number": "301", "floor": 3, "room_type_id": "rt-suite", "capacity": 2, "status": "disponible"},
         {"number": "302", "floor": 3, "room_type_id": "rt-suite", "capacity": 2, "status": "disponible"},
         {"number": "303", "floor": 3, "room_type_id": "rt-familiar", "capacity": 4, "status": "disponible"},
+        {"number": "304", "floor": 3, "room_type_id": "rt-suite", "capacity": 2, "status": "disponible"},
+        {"number": "305", "floor": 3, "room_type_id": "rt-doble", "capacity": 2, "status": "disponible"},
+        {"number": "306", "floor": 3, "room_type_id": "rt-suite", "capacity": 2, "status": "disponible"},
+        {"number": "307", "floor": 3, "room_type_id": "rt-familiar", "capacity": 4, "status": "disponible"},
+        {"number": "401", "floor": 4, "room_type_id": "rt-suite", "capacity": 2, "status": "disponible"},
+        {"number": "402", "floor": 4, "room_type_id": "rt-suite", "capacity": 2, "status": "disponible"},
+        {"number": "403", "floor": 4, "room_type_id": "rt-suite", "capacity": 2, "status": "disponible"},
+        {"number": "404", "floor": 4, "room_type_id": "rt-doble", "capacity": 2, "status": "disponible"},
+        {"number": "405", "floor": 4, "room_type_id": "rt-familiar", "capacity": 4, "status": "disponible"},
+        {"number": "406", "floor": 4, "room_type_id": "rt-suite", "capacity": 2, "status": "disponible"},
+        {"number": "407", "floor": 4, "room_type_id": "rt-suite", "capacity": 2, "status": "disponible"},
+        {"number": "408", "floor": 4, "room_type_id": "rt-familiar", "capacity": 4, "status": "disponible"}
     ]
     for r in rooms:
         r["id"] = str(uuid.uuid4())
         r["notes"] = ""
         r["created_at"] = datetime.now(timezone.utc).isoformat()
-    db.rooms.insert_many(rooms)
+    await db.rooms.insert_many(rooms)
 
     # Rates (COP)
     rates = [
@@ -111,10 +116,10 @@ def seed():
     ]
     for r in rates:
         r["created_at"] = datetime.now(timezone.utc).isoformat()
-    db.rates.insert_many(rates)
+    await db.rates.insert_many(rates)
 
     # Seasons
-    db.seasons.insert_many([
+    await db.seasons.insert_many([
         {
             "id": str(uuid.uuid4()), "name": "Temporada Alta - Diciembre",
             "start_date": "2025-12-15", "end_date": "2026-01-15",
@@ -130,7 +135,7 @@ def seed():
     ])
 
     # Settings
-    db.settings.insert_one({
+    await db.settings.insert_one({
         "id": "hotel_settings",
         "hotel_name": "Casa Alma",
         "tax_rate": 19.0,
@@ -165,7 +170,7 @@ def seed():
     ]
     for p in products:
         p["created_at"] = datetime.now(timezone.utc).isoformat()
-    db.products.insert_many(products)
+    await db.products.insert_many(products)
 
     print("Seed completado exitosamente!")
     print("Admin: admin@casaalma.com / admin123")
@@ -173,4 +178,4 @@ def seed():
 
 
 if __name__ == "__main__":
-    seed()
+    asyncio.run(seed())
