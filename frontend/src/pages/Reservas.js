@@ -54,12 +54,12 @@ export default function Reservas() {
   };
 
   const fetchRooms = () => {
-    api.get('/rooms?status=disponible&limit=200').then(r => setRooms(r.data.items || [])).catch(() => {});
+    api.get('/rooms?status=disponible&limit=200').then(r => setRooms(r.data.items || [])).catch(() => { });
   };
 
   useEffect(() => {
     fetchReservations();
-    api.get('/room-types').then(r => setRoomTypes(r.data)).catch(() => {});
+    api.get('/room-types').then(r => setRoomTypes(r.data)).catch(() => { });
     fetchRooms();
   }, []);
 
@@ -122,9 +122,9 @@ export default function Reservas() {
 
       toast.success(
         wizardAction === 'confirm' ? 'Reserva confirmada' :
-        wizardAction === 'checkin' ? 'Check-in registrado exitosamente' :
-        wizardAction === 'checkout' ? 'Check-out registrado' :
-        'Reserva cancelada'
+          wizardAction === 'checkin' ? 'Check-in registrado exitosamente' :
+            wizardAction === 'checkout' ? 'Check-out registrado' :
+              'Reserva cancelada'
       );
       setWizardDialog(null);
       fetchReservations();
@@ -258,25 +258,44 @@ export default function Reservas() {
           <DialogHeader><DialogTitle className="font-heading text-xl">Nueva Reserva</DialogTitle></DialogHeader>
           <div className="space-y-4 max-h-[60vh] overflow-y-auto pr-2">
             <div className="grid grid-cols-2 gap-3">
-              <div><Label>Nombre *</Label><Input value={form.guest_name} onChange={(e) => setForm({...form, guest_name: e.target.value})} data-testid="res-guest-name" /></div>
-              <div><Label>Email</Label><Input value={form.guest_email} onChange={(e) => setForm({...form, guest_email: e.target.value})} /></div>
+              <div><Label>Nombre *</Label><Input value={form.guest_name} onChange={(e) => setForm({ ...form, guest_name: e.target.value })} data-testid="res-guest-name" /></div>
+              <div><Label>Email</Label><Input value={form.guest_email} onChange={(e) => setForm({ ...form, guest_email: e.target.value })} /></div>
             </div>
             <div className="grid grid-cols-2 gap-3">
-              <div><Label>Teléfono</Label><Input value={form.guest_phone} onChange={(e) => setForm({...form, guest_phone: e.target.value})} /></div>
-              <div><Label>Documento</Label><Input value={form.guest_document_number} onChange={(e) => setForm({...form, guest_document_number: e.target.value})} /></div>
+              <div><Label>Teléfono</Label><Input value={form.guest_phone} onChange={(e) => setForm({ ...form, guest_phone: e.target.value })} /></div>
+              <div><Label>Documento</Label><Input value={form.guest_document_number} onChange={(e) => setForm({ ...form, guest_document_number: e.target.value })} /></div>
             </div>
             <div>
               <Label>Tipo de Habitación *</Label>
-              <Select value={form.room_type_id} onValueChange={(v) => setForm({...form, room_type_id: v})}>
+              <Select value={form.room_type_id} onValueChange={(v) => setForm({ ...form, room_type_id: v })}>
                 <SelectTrigger><SelectValue placeholder="Seleccionar" /></SelectTrigger>
                 <SelectContent>{roomTypes.map(t => <SelectItem key={t.id} value={t.id}>{t.name}</SelectItem>)}</SelectContent>
               </Select>
             </div>
             <div className="grid grid-cols-2 gap-3">
-              <div><Label>Check-in *</Label><Input type="date" value={form.check_in} onChange={(e) => setForm({...form, check_in: e.target.value})} data-testid="res-checkin" /></div>
-              <div><Label>Check-out *</Label><Input type="date" value={form.check_out} onChange={(e) => setForm({...form, check_out: e.target.value})} data-testid="res-checkout" /></div>
+              <div>
+                <Label>Check-in *</Label>
+                <Input type="date" min={new Date().toISOString().split('T')[0]} value={form.check_in} onChange={(e) => {
+                  const newCheckIn = e.target.value;
+                  let updates = { check_in: newCheckIn };
+                  if (newCheckIn && form.check_out && new Date(newCheckIn) >= new Date(form.check_out)) {
+                    const nextDay = new Date(newCheckIn);
+                    nextDay.setDate(nextDay.getDate() + 1);
+                    updates.check_out = nextDay.toISOString().split('T')[0];
+                  }
+                  setForm({ ...form, ...updates });
+                }} data-testid="res-checkin" />
+              </div>
+              <div>
+                <Label>Check-out *</Label>
+                <Input type="date" min={form.check_in ? (() => {
+                  const d = new Date(form.check_in);
+                  d.setDate(d.getDate() + 1);
+                  return d.toISOString().split('T')[0];
+                })() : new Date().toISOString().split('T')[0]} value={form.check_out} onChange={(e) => setForm({ ...form, check_out: e.target.value })} data-testid="res-checkout" />
+              </div>
             </div>
-            <div><Label>Notas</Label><Input value={form.notes} onChange={(e) => setForm({...form, notes: e.target.value})} /></div>
+            <div><Label>Notas</Label><Input value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} /></div>
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setDialog(null)} className="rounded-full">Cancelar</Button>
@@ -302,11 +321,10 @@ export default function Reservas() {
             <div className="flex items-center justify-center gap-2 py-2">
               {wizardTitles[wizardAction]?.map((title, idx) => (
                 <div key={idx} className="flex items-center gap-2">
-                  <div className={`h-8 w-8 rounded-full flex items-center justify-center text-xs font-bold transition-colors ${
-                    idx + 1 === wizardStep ? 'bg-primary text-white' :
-                    idx + 1 < wizardStep ? 'bg-emerald-500 text-white' :
-                    'bg-muted text-muted-foreground'
-                  }`}>
+                  <div className={`h-8 w-8 rounded-full flex items-center justify-center text-xs font-bold transition-colors ${idx + 1 === wizardStep ? 'bg-primary text-white' :
+                      idx + 1 < wizardStep ? 'bg-emerald-500 text-white' :
+                        'bg-muted text-muted-foreground'
+                    }`}>
                     {idx + 1 < wizardStep ? '✓' : idx + 1}
                   </div>
                   <span className={`text-xs hidden sm:block ${idx + 1 === wizardStep ? 'font-semibold' : 'text-muted-foreground'}`}>{title}</span>
@@ -323,15 +341,15 @@ export default function Reservas() {
             <div className="space-y-4 animate-fade-in">
               <div className="flex items-center gap-3 mb-2"><User className="h-5 w-5 text-primary" /><span className="font-semibold">Datos del Huésped</span></div>
               <div className="grid grid-cols-2 gap-3">
-                <div><Label>Nombre *</Label><Input value={wizardGuest.guest_name} onChange={(e) => setWizardGuest({...wizardGuest, guest_name: e.target.value})} data-testid="wizard-guest-name" /></div>
-                <div><Label>Email</Label><Input value={wizardGuest.guest_email} onChange={(e) => setWizardGuest({...wizardGuest, guest_email: e.target.value})} /></div>
+                <div><Label>Nombre *</Label><Input value={wizardGuest.guest_name} onChange={(e) => setWizardGuest({ ...wizardGuest, guest_name: e.target.value })} data-testid="wizard-guest-name" /></div>
+                <div><Label>Email</Label><Input value={wizardGuest.guest_email} onChange={(e) => setWizardGuest({ ...wizardGuest, guest_email: e.target.value })} /></div>
               </div>
               <div className="grid grid-cols-2 gap-3">
-                <div><Label>Teléfono</Label><Input value={wizardGuest.guest_phone} onChange={(e) => setWizardGuest({...wizardGuest, guest_phone: e.target.value})} /></div>
+                <div><Label>Teléfono</Label><Input value={wizardGuest.guest_phone} onChange={(e) => setWizardGuest({ ...wizardGuest, guest_phone: e.target.value })} /></div>
                 <div className="grid grid-cols-3 gap-1">
                   <div className="col-span-1">
                     <Label>Doc.</Label>
-                    <Select value={wizardGuest.guest_document_type} onValueChange={(v) => setWizardGuest({...wizardGuest, guest_document_type: v})}>
+                    <Select value={wizardGuest.guest_document_type} onValueChange={(v) => setWizardGuest({ ...wizardGuest, guest_document_type: v })}>
                       <SelectTrigger className="h-10"><SelectValue /></SelectTrigger>
                       <SelectContent>
                         <SelectItem value="CC">CC</SelectItem>
@@ -340,7 +358,7 @@ export default function Reservas() {
                       </SelectContent>
                     </Select>
                   </div>
-                  <div className="col-span-2"><Label>Número</Label><Input value={wizardGuest.guest_document_number} onChange={(e) => setWizardGuest({...wizardGuest, guest_document_number: e.target.value})} /></div>
+                  <div className="col-span-2"><Label>Número</Label><Input value={wizardGuest.guest_document_number} onChange={(e) => setWizardGuest({ ...wizardGuest, guest_document_number: e.target.value })} /></div>
                 </div>
               </div>
             </div>
@@ -392,12 +410,12 @@ export default function Reservas() {
             <div className="space-y-4 animate-fade-in">
               <div className="flex items-center gap-3 mb-2"><User className="h-5 w-5 text-primary" /><span className="font-semibold">Verificar Datos del Huésped</span></div>
               <div className="grid grid-cols-2 gap-3">
-                <div><Label>Nombre</Label><Input value={wizardGuest.guest_name} onChange={(e) => setWizardGuest({...wizardGuest, guest_name: e.target.value})} /></div>
-                <div><Label>Email</Label><Input value={wizardGuest.guest_email} onChange={(e) => setWizardGuest({...wizardGuest, guest_email: e.target.value})} /></div>
+                <div><Label>Nombre</Label><Input value={wizardGuest.guest_name} onChange={(e) => setWizardGuest({ ...wizardGuest, guest_name: e.target.value })} /></div>
+                <div><Label>Email</Label><Input value={wizardGuest.guest_email} onChange={(e) => setWizardGuest({ ...wizardGuest, guest_email: e.target.value })} /></div>
               </div>
               <div className="grid grid-cols-2 gap-3">
-                <div><Label>Teléfono</Label><Input value={wizardGuest.guest_phone} onChange={(e) => setWizardGuest({...wizardGuest, guest_phone: e.target.value})} /></div>
-                <div><Label>Documento</Label><Input value={wizardGuest.guest_document_number} onChange={(e) => setWizardGuest({...wizardGuest, guest_document_number: e.target.value})} /></div>
+                <div><Label>Teléfono</Label><Input value={wizardGuest.guest_phone} onChange={(e) => setWizardGuest({ ...wizardGuest, guest_phone: e.target.value })} /></div>
+                <div><Label>Documento</Label><Input value={wizardGuest.guest_document_number} onChange={(e) => setWizardGuest({ ...wizardGuest, guest_document_number: e.target.value })} /></div>
               </div>
             </div>
           )}

@@ -2,13 +2,15 @@ import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import api, { formatCOP } from '../lib/api';
 import { useAuth } from '../contexts/AuthContext';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from './ui/dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from './ui/dialog';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from './ui/tabs';
 import { Button } from './ui/button';
 import { Badge } from './ui/badge';
 import { Input } from './ui/input';
 import { Label } from './ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
+import { Popover, PopoverContent, PopoverTrigger } from './ui/popover';
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from './ui/command';
 import { Separator } from './ui/separator';
 import { ScrollArea } from './ui/scroll-area';
 import { Textarea } from './ui/textarea';
@@ -16,7 +18,8 @@ import {
   BedDouble, User, CalendarDays, CheckCircle, Clock, Sparkles, Wrench,
   ShoppingCart, ClipboardList, Receipt, CreditCard, Plus, Trash2, Banknote,
   Wallet, DollarSign, Coffee, UtensilsCrossed, Shirt, Package, Car,
-  UserPlus, FileText, Phone, Mail, IdCard, Globe, X, Save, LogIn
+  UserPlus, FileText, Phone, Mail, IdCard, Globe, X, Save, LogIn, Users,
+  Check, ChevronsUpDown
 } from 'lucide-react';
 import { toast } from 'sonner';
 
@@ -24,7 +27,7 @@ const statusConfig = {
   disponible: { color: 'bg-emerald-500', lightBg: 'bg-emerald-50', text: 'text-emerald-700', border: 'border-emerald-200', label: 'Disponible', icon: CheckCircle },
   reservada: { color: 'bg-amber-500', lightBg: 'bg-amber-50', text: 'text-amber-700', border: 'border-amber-200', label: 'Reservada', icon: Clock },
   ocupada: { color: 'bg-red-500', lightBg: 'bg-red-50', text: 'text-red-700', border: 'border-red-200', label: 'Ocupada', icon: User },
-  limpieza: { color: 'bg-blue-500', lightBg: 'bg-blue-50', text: 'text-blue-700', border: 'border-blue-200', label: 'Limpieza', icon: Sparkles },
+  limpieza: { color: 'bg-indigo-500', lightBg: 'bg-indigo-50', text: 'text-indigo-700', border: 'border-indigo-200', label: 'Limpieza', icon: Sparkles },
   mantenimiento: { color: 'bg-purple-500', lightBg: 'bg-purple-50', text: 'text-purple-700', border: 'border-purple-200', label: 'Mantenimiento', icon: Wrench },
 };
 
@@ -51,18 +54,17 @@ function TabCheckin({ room, onRoomUpdate }) {
     notes: '',
     room_type_id: room.room_type_id || '',
     room_id: room.id,
-    total_price: 0
+    total_price: 0,
+    guest_count: room.capacity || 1
   });
 
   useEffect(() => {
-    api.get('/room-types').then(r => setRoomTypes(r.data)).catch(() => {});
-    // Set default check_out to tomorrow
+    api.get('/room-types').then(r => setRoomTypes(r.data)).catch(() => { });
     const tomorrow = new Date();
     tomorrow.setDate(tomorrow.getDate() + 1);
     setForm(f => ({ ...f, check_out: tomorrow.toISOString().split('T')[0] }));
-  }, []);
+  }, [room.capacity]);
 
-  // If room has active reservation, populate form
   useEffect(() => {
     if (room.current_reservation) {
       const res = room.current_reservation;
@@ -86,16 +88,15 @@ function TabCheckin({ room, onRoomUpdate }) {
     }
     setLoading(true);
     try {
-      // Create reservation
       const res = await api.post('/reservations', {
         ...form,
         room_type_id: room.room_type_id,
         room_id: room.id
       });
-      // Confirm and assign room
       await api.put(`/reservations/${res.data.id}/status`, {
         status: 'en_curso',
-        room_id: room.id
+        room_id: room.id,
+        guest_count: form.guest_count
       });
       toast.success('Check-in realizado exitosamente');
       onRoomUpdate?.();
@@ -106,7 +107,25 @@ function TabCheckin({ room, onRoomUpdate }) {
     }
   };
 
-  const hasReservation = !!room.current_reservation;
+  const capacityExceeded = form.guest_count > room.capacity;
+
+  const handleCheckInChange = (e) => {
+    const newCheckIn = e.target.value;
+    let updates = { check_in: newCheckIn };
+    if (newCheckIn && form.check_out && new Date(newCheckIn) >= new Date(form.check_out)) {
+      const nextDay = new Date(newCheckIn);
+      nextDay.setDate(nextDay.getDate() + 1);
+      updates.check_out = nextDay.toISOString().split('T')[0];
+    }
+    setForm(f => ({ ...f, ...updates }));
+  };
+
+  const todayStr = new Date().toISOString().split('T')[0];
+  const minCheckOutStr = form.check_in ? (() => {
+    const d = new Date(form.check_in);
+    d.setDate(d.getDate() + 1);
+    return d.toISOString().split('T')[0];
+  })() : todayStr;
 
   return (
     <div className="space-y-5 animate-fade-in" data-testid="tab-checkin">
@@ -129,23 +148,21 @@ function TabCheckin({ room, onRoomUpdate }) {
       )}
 
       <div className="space-y-4">
-        {/* Guest Name */}
         <div>
           <Label className="flex items-center gap-2"><User className="h-4 w-4" /> Nombre del Huésped *</Label>
-          <Input 
-            value={form.guest_name} 
-            onChange={(e) => setForm({...form, guest_name: e.target.value})}
+          <Input
+            value={form.guest_name}
+            onChange={(e) => setForm({ ...form, guest_name: e.target.value })}
             placeholder="Nombre completo"
             disabled={hasReservation}
             data-testid="guest-name-input"
           />
         </div>
 
-        {/* Document */}
         <div className="grid grid-cols-3 gap-3">
           <div>
             <Label className="flex items-center gap-2"><IdCard className="h-4 w-4" /> Tipo Doc.</Label>
-            <Select value={form.guest_document_type} onValueChange={(v) => setForm({...form, guest_document_type: v})} disabled={hasReservation}>
+            <Select value={form.guest_document_type} onValueChange={(v) => setForm({ ...form, guest_document_type: v })} disabled={hasReservation}>
               <SelectTrigger data-testid="doc-type-select"><SelectValue /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="CC">CC</SelectItem>
@@ -157,9 +174,9 @@ function TabCheckin({ room, onRoomUpdate }) {
           </div>
           <div className="col-span-2">
             <Label>Número de Documento *</Label>
-            <Input 
-              value={form.guest_document_number} 
-              onChange={(e) => setForm({...form, guest_document_number: e.target.value})}
+            <Input
+              value={form.guest_document_number}
+              onChange={(e) => setForm({ ...form, guest_document_number: e.target.value })}
               placeholder="123456789"
               disabled={hasReservation}
               data-testid="doc-number-input"
@@ -167,13 +184,28 @@ function TabCheckin({ room, onRoomUpdate }) {
           </div>
         </div>
 
-        {/* Contact */}
+        {!hasReservation && (
+          <div>
+            <Label className="flex items-center gap-2"><Users className="h-4 w-4" /> Cantidad de Personas *</Label>
+            <Input
+              type="number"
+              min="1"
+              value={form.guest_count}
+              onChange={(e) => setForm({ ...form, guest_count: parseInt(e.target.value) || 1 })}
+              className={`rounded-xl ${capacityExceeded ? 'border-red-500 focus-visible:ring-red-500' : ''}`}
+            />
+            {capacityExceeded && (
+              <p className="text-xs text-red-500 mt-1 font-medium">La cantidad de personas excede la capacidad máxima ({room.capacity})</p>
+            )}
+          </div>
+        )}
+
         <div className="grid grid-cols-2 gap-3">
           <div>
             <Label className="flex items-center gap-2"><Phone className="h-4 w-4" /> Teléfono</Label>
-            <Input 
-              value={form.guest_phone} 
-              onChange={(e) => setForm({...form, guest_phone: e.target.value})}
+            <Input
+              value={form.guest_phone}
+              onChange={(e) => setForm({ ...form, guest_phone: e.target.value })}
               placeholder="+57 300 123 4567"
               disabled={hasReservation}
               data-testid="guest-phone-input"
@@ -181,9 +213,9 @@ function TabCheckin({ room, onRoomUpdate }) {
           </div>
           <div>
             <Label className="flex items-center gap-2"><Mail className="h-4 w-4" /> Email</Label>
-            <Input 
-              value={form.guest_email} 
-              onChange={(e) => setForm({...form, guest_email: e.target.value})}
+            <Input
+              value={form.guest_email}
+              onChange={(e) => setForm({ ...form, guest_email: e.target.value })}
               placeholder="correo@ejemplo.com"
               disabled={hasReservation}
               data-testid="guest-email-input"
@@ -191,36 +223,36 @@ function TabCheckin({ room, onRoomUpdate }) {
           </div>
         </div>
 
-        {/* Dates */}
         <div className="grid grid-cols-2 gap-3">
           <div>
             <Label className="flex items-center gap-2"><CalendarDays className="h-4 w-4" /> Check-in *</Label>
-            <Input 
-              type="date" 
-              value={form.check_in} 
-              onChange={(e) => setForm({...form, check_in: e.target.value})}
+            <Input
+              type="date"
+              min={todayStr}
+              value={form.check_in}
+              onChange={handleCheckInChange}
               disabled={hasReservation}
               data-testid="checkin-date-input"
             />
           </div>
           <div>
             <Label className="flex items-center gap-2"><CalendarDays className="h-4 w-4" /> Check-out *</Label>
-            <Input 
-              type="date" 
-              value={form.check_out} 
-              onChange={(e) => setForm({...form, check_out: e.target.value})}
+            <Input
+              type="date"
+              min={minCheckOutStr}
+              value={form.check_out}
+              onChange={(e) => setForm({ ...form, check_out: e.target.value })}
               disabled={hasReservation}
               data-testid="checkout-date-input"
             />
           </div>
         </div>
 
-        {/* Notes */}
         <div>
           <Label className="flex items-center gap-2"><FileText className="h-4 w-4" /> Notas</Label>
-          <Textarea 
-            value={form.notes} 
-            onChange={(e) => setForm({...form, notes: e.target.value})}
+          <Textarea
+            value={form.notes}
+            onChange={(e) => setForm({ ...form, notes: e.target.value })}
             placeholder="Observaciones adicionales..."
             rows={2}
             disabled={hasReservation}
@@ -229,10 +261,10 @@ function TabCheckin({ room, onRoomUpdate }) {
         </div>
 
         {!hasReservation && (
-          <Button 
-            onClick={handleSubmit} 
-            className="w-full rounded-xl h-12 text-base"
-            disabled={loading}
+          <Button
+            onClick={handleSubmit}
+            className="w-full rounded-xl h-12 text-base shadow-sm"
+            disabled={loading || capacityExceeded}
             data-testid="checkin-submit-btn"
           >
             <LogIn className="h-5 w-5 mr-2" />
@@ -263,14 +295,20 @@ function TabResumen({ room, onStatusChange }) {
           </div>
         </div>
         <div className="grid grid-cols-2 gap-4 text-sm mt-4">
-          <div className="bg-white/50 rounded-lg p-3">
+          <div className="bg-muted/50 rounded-lg p-3">
             <span className="text-muted-foreground text-xs">Tipo</span>
             <p className="font-semibold">{room.room_type?.name || '—'}</p>
           </div>
-          <div className="bg-white/50 rounded-lg p-3">
+          <div className="bg-muted/50 rounded-lg p-3">
             <span className="text-muted-foreground text-xs">Capacidad</span>
             <p className="font-semibold">{room.capacity} personas</p>
           </div>
+          {room.current_guests > 0 && (
+            <div className="bg-primary/10 rounded-lg p-3 col-span-2">
+              <span className="text-primary text-xs font-bold uppercase tracking-tighter">Ocupación Actual</span>
+              <p className="font-bold text-lg flex items-center gap-2"><Users className="h-5 w-5" /> {room.current_guests} Personas</p>
+            </div>
+          )}
         </div>
       </div>
 
@@ -333,6 +371,7 @@ function TabConsumos({ room }) {
   const [selectedProduct, setSelectedProduct] = useState('');
   const [qty, setQty] = useState(1);
   const [loading, setLoading] = useState(true);
+  const [openBox, setOpenBox] = useState(false);
 
   const fetchData = useCallback(() => {
     setLoading(true);
@@ -374,23 +413,55 @@ function TabConsumos({ room }) {
 
   return (
     <div className="space-y-5 animate-fade-in" data-testid="tab-consumos">
-      {/* Add consumption */}
       <div className="rounded-xl border p-4 space-y-3">
         <p className="font-semibold text-sm flex items-center gap-2"><Plus className="h-4 w-4" /> Agregar Consumo</p>
-        <Select value={selectedProduct} onValueChange={setSelectedProduct}>
-          <SelectTrigger data-testid="product-select"><SelectValue placeholder="Seleccionar producto..." /></SelectTrigger>
-          <SelectContent>
-            {Object.entries(grouped).map(([cat, prods]) => (
-              <div key={cat}>
-                <p className="px-2 py-1 text-xs font-semibold text-muted-foreground uppercase">{cat}</p>
-                {prods.map(p => (
-                  <SelectItem key={p.id} value={p.id}>{p.name} — {formatCOP(p.price)}</SelectItem>
+        <Popover open={openBox} onOpenChange={setOpenBox}>
+          <PopoverTrigger asChild>
+            <Button variant="outline" role="combobox" aria-expanded={openBox} className="w-full justify-between font-normal text-left h-auto py-2.5">
+              {selectedProduct ? (
+                <span>{products.find(p => p.id === selectedProduct)?.name}</span>
+              ) : (
+                <span className="text-muted-foreground">Buscar producto...</span>
+              )}
+              <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+            </Button>
+          </PopoverTrigger>
+          <PopoverContent className="w-[var(--radix-popover-trigger-width)] p-0" align="start">
+            <Command>
+              <CommandInput placeholder="Escriba para buscar..." />
+              <CommandList>
+                <CommandEmpty>No se encontraron productos.</CommandEmpty>
+                {Object.entries(grouped).map(([cat, prods]) => (
+                  <CommandGroup key={cat} heading={cat.toUpperCase()}>
+                    {prods.map(p => (
+                      <CommandItem
+                        key={p.id}
+                        value={p.name}
+                        onSelect={() => {
+                          setSelectedProduct(p.id);
+                          setOpenBox(false);
+                        }}
+                      >
+                        <Check className={`mr-2 h-4 w-4 ${selectedProduct === p.id ? 'opacity-100' : 'opacity-0'}`} />
+                        <span className="flex-1">{p.name}</span>
+                        <span className="text-muted-foreground ml-2 text-xs">{formatCOP(p.price)}</span>
+                      </CommandItem>
+                    ))}
+                  </CommandGroup>
                 ))}
-              </div>
-            ))}
-          </SelectContent>
-        </Select>
+              </CommandList>
+            </Command>
+          </PopoverContent>
+        </Popover>
         <div className="flex gap-2">
+          <div className="flex-1">
+            <Label className="text-xs">Precio Base</Label>
+            <div className="h-10 px-3 py-2 bg-muted/50 rounded-md border border-transparent text-sm flex items-center">
+              <span className="text-muted-foreground">
+                {selectedProduct ? formatCOP(products.find(p => p.id === selectedProduct)?.price || 0) : '$0'}
+              </span>
+            </div>
+          </div>
           <div className="w-24">
             <Label className="text-xs">Cant.</Label>
             <Input type="number" min="1" value={qty} onChange={(e) => setQty(parseInt(e.target.value) || 1)} data-testid="consumption-qty" />
@@ -403,7 +474,6 @@ function TabConsumos({ room }) {
         </div>
       </div>
 
-      {/* Consumptions list */}
       <div>
         <div className="flex items-center justify-between mb-3">
           <p className="font-semibold text-sm">Consumos Registrados</p>
@@ -580,7 +650,7 @@ function TabFactura({ room }) {
 function TabPago({ room, onRoomUpdate }) {
   const [invoice, setInvoice] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [method, setMethod] = useState('efectivo');
+  const [method, setMethod] = useState('');
   const [amount, setAmount] = useState(0);
   const [paying, setPaying] = useState(false);
 
@@ -594,6 +664,7 @@ function TabPago({ room, onRoomUpdate }) {
   useEffect(() => { fetchInv(); }, [fetchInv]);
 
   const handlePay = async () => {
+    if (!method) { toast.error('Debe seleccionar un método de pago'); return; }
     if (!amount || amount <= 0) { toast.error('Ingrese un monto'); return; }
     setPaying(true);
     try {
@@ -631,7 +702,6 @@ function TabPago({ room, onRoomUpdate }) {
 
   return (
     <div className="space-y-5 animate-fade-in" data-testid="tab-pago">
-      {/* Balance */}
       <div className={`rounded-xl p-5 text-center ${isPaid ? 'bg-emerald-50 border border-emerald-200' : 'bg-muted/30'}`}>
         <p className="text-xs text-muted-foreground uppercase mb-1">Saldo Pendiente</p>
         <p className={`text-4xl font-bold ${isPaid ? 'text-emerald-600' : invoice.balance > 0 ? 'text-destructive' : 'text-emerald-600'}`}>
@@ -645,26 +715,22 @@ function TabPago({ room, onRoomUpdate }) {
 
       {!isPaid && invoice.balance > 0 && (
         <>
-          {/* Payment method */}
           <div>
-            <Label className="text-xs uppercase tracking-wider">Método de Pago</Label>
-            <div className="grid grid-cols-3 gap-2 mt-2">
-              {[{ v: 'efectivo', l: 'Efectivo', i: Banknote }, { v: 'tarjeta', l: 'Tarjeta', i: CreditCard }, { v: 'transferencia', l: 'Transfer.', i: Wallet }].map(m => (
-                <Button key={m.v} variant={method === m.v ? 'default' : 'outline'} className="rounded-xl h-14 flex-col gap-1 text-xs"
-                  onClick={() => setMethod(m.v)} data-testid={`pay-method-${m.v}`}>
-                  <m.i className="h-5 w-5" />{m.l}
-                </Button>
-              ))}
-            </div>
-            <div className="grid grid-cols-2 gap-2 mt-2">
-              {[{ v: 'nequi', l: 'Nequi' }, { v: 'daviplata', l: 'Daviplata' }].map(m => (
-                <Button key={m.v} variant={method === m.v ? 'default' : 'outline'} className="rounded-xl"
-                  onClick={() => setMethod(m.v)}>{m.l}</Button>
-              ))}
-            </div>
+            <Label className="text-xs uppercase tracking-wider">Método de Pago *</Label>
+            <Select value={method} onValueChange={setMethod}>
+              <SelectTrigger className={!method ? "text-muted-foreground mt-2" : "mt-2"} data-testid="payment-method-select">
+                <SelectValue placeholder="Seleccione un método..." />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="efectivo">Efectivo</SelectItem>
+                <SelectItem value="tarjeta">Tarjeta de Crédito/Débito</SelectItem>
+                <SelectItem value="transferencia">Transferencia Bancaria</SelectItem>
+                <SelectItem value="nequi">Nequi</SelectItem>
+                <SelectItem value="daviplata">Daviplata</SelectItem>
+              </SelectContent>
+            </Select>
           </div>
 
-          {/* Quick amounts */}
           <div className="grid grid-cols-3 gap-2">
             <Button variant="outline" className="rounded-xl" onClick={() => setAmount(invoice.balance)} data-testid="pay-full-btn">Total</Button>
             <Button variant="outline" className="rounded-xl" onClick={() => setAmount(Math.round(invoice.balance * 0.5))}>50%</Button>
@@ -696,24 +762,6 @@ function TabPago({ room, onRoomUpdate }) {
           </Button>
         </>
       )}
-
-      {/* Payment history */}
-      {invoice.payments?.length > 0 && (
-        <div>
-          <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-2">Historial de Pagos</p>
-          <div className="space-y-2">
-            {invoice.payments.map(p => (
-              <div key={p.id} className="flex items-center justify-between p-3 rounded-lg bg-muted/30 text-sm" data-testid={`payment-row-${p.id}`}>
-                <div>
-                  <p className="font-medium capitalize">{p.method}</p>
-                  <p className="text-xs text-muted-foreground">{new Date(p.date).toLocaleString('es-CO', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</p>
-                </div>
-                <span className="font-bold text-emerald-600">{formatCOP(p.amount)}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
     </div>
   );
 }
@@ -721,14 +769,14 @@ function TabPago({ room, onRoomUpdate }) {
 // ===== MAIN MODAL =====
 export function RoomModal({ room, open, onClose, onRoomUpdate }) {
   const [activeTab, setActiveTab] = useState('checkin');
+  const [guestDialog, setGuestDialog] = useState(false);
+  const [pendingStatus, setPendingStatus] = useState('');
+  const [guestCount, setGuestCount] = useState(1);
 
   useEffect(() => {
     if (open && room) {
-      // Set initial tab based on room status
       if (room.status === 'disponible' && !room.current_reservation) {
         setActiveTab('checkin');
-      } else if (room.current_reservation) {
-        setActiveTab('resumen');
       } else {
         setActiveTab('resumen');
       }
@@ -739,10 +787,21 @@ export function RoomModal({ room, open, onClose, onRoomUpdate }) {
 
   const sc = statusConfig[room.status] || statusConfig.disponible;
 
-  const handleStatusChange = async (newStatus) => {
+  const handleStatusChange = async (newStatus, guests = null) => {
+    if (newStatus === 'ocupada' && guests === null) {
+      setPendingStatus(newStatus);
+      setGuestCount(room.capacity || 1);
+      setGuestDialog(true);
+      return;
+    }
+
     try {
-      await api.put(`/rooms/${room.id}/status`, { status: newStatus });
+      await api.put(`/rooms/${room.id}/status`, {
+        status: newStatus,
+        guest_count: guests
+      });
       toast.success(`Estado cambiado a ${statusConfig[newStatus]?.label}`);
+      setGuestDialog(false);
       onRoomUpdate?.();
     } catch (err) { toast.error(err.response?.data?.detail || 'Error'); }
   };
@@ -757,56 +816,83 @@ export function RoomModal({ room, open, onClose, onRoomUpdate }) {
   ];
 
   return (
-    <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-w-4xl w-[95vw] h-[90vh] p-0 overflow-hidden flex flex-col" data-testid="room-modal">
-        {/* Header */}
-        <div className={`${sc.color} text-white p-5 shrink-0`}>
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-4">
-              <div className="h-16 w-16 rounded-2xl bg-white/20 backdrop-blur-sm flex items-center justify-center">
-                <span className="text-3xl font-bold">{room.number}</span>
+    <>
+      <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
+        <DialogContent className="max-w-4xl w-[95vw] h-[90vh] p-0 overflow-hidden flex flex-col" data-testid="room-modal">
+          <div className={`${sc.color} text-white p-5 shrink-0`}>
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-4">
+                <div className="h-16 w-16 rounded-2xl bg-white/20 backdrop-blur-sm flex items-center justify-center">
+                  <span className="text-3xl font-bold">{room.number}</span>
+                </div>
+                <div>
+                  <h2 className="font-heading text-2xl font-bold">Habitación {room.number}</h2>
+                  <p className="text-sm opacity-90">{room.room_type?.name || 'Sin tipo'} · Piso {room.floor} · {room.capacity} personas</p>
+                </div>
               </div>
-              <div>
-                <h2 className="font-heading text-2xl font-bold">Habitación {room.number}</h2>
-                <p className="text-sm opacity-90">{room.room_type?.name || 'Sin tipo'} · Piso {room.floor} · {room.capacity} personas</p>
-              </div>
+              <Badge className="bg-white/20 text-white border-0 text-sm px-3 py-1.5">
+                {sc.label}
+              </Badge>
             </div>
-            <Badge className="bg-white/20 text-white border-0 text-sm px-3 py-1.5">
-              {sc.label}
-            </Badge>
+            {room.current_guest && (
+              <div className="mt-4 flex items-center gap-2 bg-white/15 rounded-xl p-3 text-sm">
+                <User className="h-5 w-5" />
+                <span className="font-medium">{room.current_guest}</span>
+              </div>
+            )}
           </div>
-          {room.current_guest && (
-            <div className="mt-4 flex items-center gap-2 bg-white/15 rounded-xl p-3 text-sm">
-              <User className="h-5 w-5" />
-              <span className="font-medium">{room.current_guest}</span>
-            </div>
-          )}
-        </div>
 
-        {/* Tabs */}
-        <Tabs value={activeTab} onValueChange={setActiveTab} className="flex-1 flex flex-col overflow-hidden">
-          <TabsList className="w-full justify-start rounded-none border-b bg-background h-auto p-0 overflow-x-auto shrink-0">
-            {tabs.map(tab => (
-              <TabsTrigger key={tab.value} value={tab.value}
-                className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent gap-2 px-5 py-4 text-sm"
-                data-testid={`modal-tab-${tab.value}`}>
-                <tab.icon className="h-4 w-4" /> {tab.label}
-              </TabsTrigger>
-            ))}
-          </TabsList>
+          <Tabs value={activeTab} onValueChange={setActiveTab} className="flex-1 flex flex-col overflow-hidden">
+            <TabsList className="w-full justify-start rounded-none border-b bg-background h-auto p-0 overflow-x-auto shrink-0">
+              {tabs.map(tab => (
+                <TabsTrigger key={tab.value} value={tab.value}
+                  className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent gap-2 px-5 py-4 text-sm"
+                  data-testid={`modal-tab-${tab.value}`}>
+                  <tab.icon className="h-4 w-4" /> {tab.label}
+                </TabsTrigger>
+              ))}
+            </TabsList>
 
-          <ScrollArea className="flex-1">
-            <div className="p-6">
-              <TabsContent value="checkin" className="mt-0"><TabCheckin room={room} onRoomUpdate={onRoomUpdate} /></TabsContent>
-              <TabsContent value="resumen" className="mt-0"><TabResumen room={room} onStatusChange={handleStatusChange} /></TabsContent>
-              <TabsContent value="consumos" className="mt-0"><TabConsumos room={room} /></TabsContent>
-              <TabsContent value="servicio" className="mt-0"><TabHousekeeping room={room} /></TabsContent>
-              <TabsContent value="factura" className="mt-0"><TabFactura room={room} /></TabsContent>
-              <TabsContent value="pago" className="mt-0"><TabPago room={room} onRoomUpdate={onRoomUpdate} /></TabsContent>
+            <ScrollArea className="flex-1">
+              <div className="p-6">
+                <TabsContent value="checkin" className="mt-0"><TabCheckin room={room} onRoomUpdate={onRoomUpdate} /></TabsContent>
+                <TabsContent value="resumen" className="mt-0"><TabResumen room={room} onStatusChange={handleStatusChange} /></TabsContent>
+                <TabsContent value="consumos" className="mt-0"><TabConsumos room={room} /></TabsContent>
+                <TabsContent value="servicio" className="mt-0"><TabHousekeeping room={room} /></TabsContent>
+                <TabsContent value="factura" className="mt-0"><TabFactura room={room} /></TabsContent>
+                <TabsContent value="pago" className="mt-0"><TabPago room={room} onRoomUpdate={onRoomUpdate} /></TabsContent>
+              </div>
+            </ScrollArea>
+          </Tabs>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={guestDialog} onOpenChange={setGuestDialog}>
+        <DialogContent className="rounded-3xl z-[100]">
+          <DialogHeader>
+            <DialogTitle className="font-heading text-xl flex items-center gap-2">
+              <Users className="h-5 w-5 text-primary" /> Registrar Ingreso
+            </DialogTitle>
+          </DialogHeader>
+          <div className="py-4 space-y-4">
+            <div className="space-y-2">
+              <Label>Cantidad de Personas</Label>
+              <Input
+                type="number"
+                min="1"
+                max={room.capacity * 2}
+                value={guestCount}
+                onChange={(e) => setGuestCount(parseInt(e.target.value) || 1)}
+                className="text-lg font-bold text-center h-12 rounded-2xl border-2 focus:border-primary"
+              />
             </div>
-          </ScrollArea>
-        </Tabs>
-      </DialogContent>
-    </Dialog>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setGuestDialog(false)} className="rounded-full">Cancelar</Button>
+            <Button onClick={() => handleStatusChange(pendingStatus, guestCount)} className="rounded-full px-8">Confirmar Ingreso</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }

@@ -5,7 +5,7 @@ module.exports = {
     theme: {
         extend: {
             fontFamily: {
-                heading: ['Playfair Display', 'serif'],
+                heading: ['Space Grotesk', 'sans-serif'],
                 body: ['DM Sans', 'sans-serif'],
             },
             borderRadius: {

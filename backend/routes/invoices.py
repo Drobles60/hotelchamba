@@ -223,20 +223,41 @@ async def export_pdf(reservation_id: str, user=Depends(get_current_user)):
 
     settings = data.get("settings") or {}
     hotel_name = settings.get("hotel_name", "Casa Alma")
+    address = settings.get("address", "NIT: 900.123.456-7 | Cartagena, Colombia")
+    phone = settings.get("phone", "+57 (605) 123-4567")
+    email = settings.get("email", "info@casaalma.com")
+    logo_url = settings.get("logo_url")
     res = data.get("reservation", {})
 
-    # Header
-    pdf.set_font("Helvetica", "B", 22)
-    pdf.cell(0, 12, hotel_name, ln=True, align="C")
+    # Logo and Header
+    if logo_url:
+        try:
+            # Try to add logo (FPDF supports local paths or URLs if configured, but let's be safe)
+            # For simplicity in this mock server, we try to use it directly
+            pdf.image(logo_url, 10, 8, 33)
+            pdf.set_font("Helvetica", "B", 22)
+            pdf.cell(40) # Spacer for logo
+            pdf.cell(0, 12, hotel_name, ln=True, align="L")
+        except Exception:
+            pdf.set_font("Helvetica", "B", 22)
+            pdf.cell(0, 12, hotel_name, ln=True, align="C")
+    else:
+        pdf.set_font("Helvetica", "B", 22)
+        pdf.cell(0, 12, hotel_name, ln=True, align="C")
+
     pdf.set_font("Helvetica", "", 10)
-    pdf.cell(0, 6, "NIT: 900.123.456-7 | Cartagena, Colombia", ln=True, align="C")
-    pdf.cell(0, 6, "Tel: +57 (605) 123-4567 | info@casaalma.com", ln=True, align="C")
+    header_align = "L" if logo_url else "C"
+    if logo_url: pdf.cell(40) # Spacer
+    pdf.cell(0, 6, address, ln=True, align=header_align)
+    if logo_url: pdf.cell(40) # Spacer
+    pdf.cell(0, 6, f"Tel: {phone} | {email}", ln=True, align=header_align)
     pdf.ln(6)
 
     # Invoice title
     pdf.set_draw_color(192, 86, 33)
     pdf.set_line_width(0.8)
     pdf.line(10, pdf.get_y(), 200, pdf.get_y())
+
     pdf.ln(4)
     pdf.set_font("Helvetica", "B", 16)
     pdf.cell(0, 10, "FACTURA", ln=True, align="C")

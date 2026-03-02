@@ -16,15 +16,21 @@ class AsyncMockCollection:
         result = self._collection.insert_many(documents)
         return type('InsertManyResult', (), {'inserted_ids': result.inserted_ids})()
 
-    async def update_one(self, query, update):
-        result = self._collection.update_one(query, update)
-        return type('UpdateResult', (), {'modified_count': result.modified_count})()
+    async def update_one(self, query, update, **kwargs):
+        result = self._collection.update_one(query, update, **kwargs)
+        m_count = getattr(result, 'modified_count', 0)
+        ma_count = getattr(result, 'matched_count', 0)
+        return type('UpdateResult', (), {'modified_count': m_count, 'matched_count': ma_count})()
+
         
-    async def delete_one(self, query):
-        self._collection.delete_one(query)
+    async def delete_one(self, query, **kwargs):
+        result = self._collection.delete_one(query, **kwargs)
+        return type('DeleteResult', (), {'deleted_count': result.deleted_count})()
+
 
     async def delete_many(self, query):
-        self._collection.delete_many(query)
+        result = self._collection.delete_many(query)
+        return type('DeleteResult', (), {'deleted_count': result.deleted_count})()
 
     def find(self, *args, **kwargs):
         cursor = self._collection.find(*args, **kwargs)

@@ -11,17 +11,18 @@ import { Label } from '../components/ui/label';
 import { Card, CardContent } from '../components/ui/card';
 import {
   BedDouble, User, CheckCircle, Clock, Sparkles, Wrench, Search, Plus,
-  LayoutGrid, Layers
+  LayoutGrid, Layers, Users
 } from 'lucide-react';
 import { toast } from 'sonner';
 
 const statusConfig = {
-  disponible: { color: 'bg-emerald-500', lightBg: 'bg-emerald-50', ring: 'ring-emerald-200', text: 'text-emerald-700', dotColor: 'bg-emerald-500', label: 'Disponible', icon: CheckCircle },
-  reservada: { color: 'bg-amber-500', lightBg: 'bg-amber-50', ring: 'ring-amber-200', text: 'text-amber-700', dotColor: 'bg-amber-500', label: 'Reservada', icon: Clock },
-  ocupada: { color: 'bg-red-500', lightBg: 'bg-red-50', ring: 'ring-red-200', text: 'text-red-700', dotColor: 'bg-red-500', label: 'Ocupada', icon: User },
-  limpieza: { color: 'bg-blue-500', lightBg: 'bg-blue-50', ring: 'ring-blue-200', text: 'text-blue-700', dotColor: 'bg-blue-500', label: 'Limpieza', icon: Sparkles },
-  mantenimiento: { color: 'bg-purple-500', lightBg: 'bg-purple-50', ring: 'ring-purple-200', text: 'text-purple-700', dotColor: 'bg-purple-500', label: 'Mantenimiento', icon: Wrench },
+  disponible: { color: 'bg-emerald-500', lightBg: 'bg-emerald-50 dark:bg-emerald-950/30', badgeCls: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-400', dotColor: 'bg-emerald-500', label: 'Disponible', icon: CheckCircle },
+  reservada: { color: 'bg-amber-400', lightBg: 'bg-amber-50 dark:bg-amber-950/30', badgeCls: 'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-400', dotColor: 'bg-amber-400', label: 'Reservada', icon: Clock },
+  ocupada: { color: 'bg-rose-500', lightBg: 'bg-rose-50 dark:bg-rose-950/30', badgeCls: 'bg-rose-100 text-rose-700 dark:bg-rose-900/40 dark:text-rose-400', dotColor: 'bg-rose-500', label: 'Ocupada', icon: User },
+  limpieza: { color: 'bg-indigo-500', lightBg: 'bg-indigo-50 dark:bg-indigo-950/30', badgeCls: 'bg-indigo-100 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-400', dotColor: 'bg-indigo-500', label: 'Limpieza', icon: Sparkles },
+  mantenimiento: { color: 'bg-violet-500', lightBg: 'bg-violet-50 dark:bg-violet-950/30', badgeCls: 'bg-violet-100 text-violet-700 dark:bg-violet-900/40 dark:text-violet-400', dotColor: 'bg-violet-500', label: 'Mantenimiento', icon: Wrench },
 };
+
 
 function RoomCard({ room, onClick }) {
   const sc = statusConfig[room.status] || statusConfig.disponible;
@@ -30,45 +31,48 @@ function RoomCard({ room, onClick }) {
   return (
     <div
       onClick={() => onClick(room)}
-      className={`group relative cursor-pointer rounded-2xl border bg-card shadow-sm hover:shadow-lg transition-all duration-300 hover:-translate-y-1 overflow-hidden`}
+      className="group relative cursor-pointer rounded-2xl border border-border/60 bg-card shadow-sm hover:shadow-md hover:-translate-y-1 transition-all duration-200 overflow-hidden"
       data-testid={`room-card-${room.number}`}
     >
-      {/* Color bar */}
-      <div className={`h-1.5 ${sc.color}`} />
+      {/* Color top bar */}
+      <div className={`h-1 ${sc.color}`} />
 
       <div className="p-4 space-y-3">
-        {/* Header */}
+        {/* Number + type */}
         <div className="flex items-start justify-between">
-          <div className="flex items-center gap-3">
-            <div className={`h-12 w-12 rounded-xl ${sc.lightBg} flex items-center justify-center`}>
-              <span className="text-lg font-bold ${sc.text}">{room.number}</span>
+          <div className="flex items-center gap-2.5">
+            <div className={`h-10 w-10 rounded-xl ${sc.lightBg} flex items-center justify-center flex-shrink-0`}>
+              <span className="text-sm font-extrabold text-foreground/80">{room.number}</span>
             </div>
             <div>
-              <p className="font-bold text-base">{room.number}</p>
-              <p className="text-xs text-muted-foreground">{room.room_type?.name || 'Sin tipo'}</p>
+              <p className="font-bold text-sm leading-none">{room.number}</p>
+              <p className="text-[11px] text-muted-foreground mt-0.5 truncate max-w-[90px]">{room.room_type?.name || 'Sin tipo'}</p>
             </div>
           </div>
-          <BedDouble className="h-5 w-5 text-muted-foreground/30" strokeWidth={1.5} />
-        </div>
-
-        {/* Info */}
-        <div className="flex items-center justify-between text-xs text-muted-foreground">
-          <span>Piso {room.floor}</span>
-          <span>Cap. {room.capacity}</span>
+          <span className="text-[10px] text-muted-foreground/60">P{room.floor}</span>
         </div>
 
         {/* Guest info */}
-        {room.current_guest && (
-          <div className="flex items-center gap-1.5 text-xs bg-muted/50 rounded-lg px-2 py-1.5">
-            <User className="h-3 w-3 text-muted-foreground" />
-            <span className="truncate font-medium">{room.current_guest}</span>
+        {room.current_guest ? (
+          <div className="flex items-center justify-between text-[11px] bg-muted/50 rounded-lg px-2 py-1.5">
+            <div className="flex items-center gap-1.5 min-w-0">
+              <User className="h-3 w-3 text-muted-foreground flex-shrink-0" />
+              <span className="truncate font-medium">{room.current_guest}</span>
+            </div>
+            {room.current_guests > 0 && (
+              <Badge variant="outline" className="h-5 px-1.5 py-0 text-[9px] border-primary/20 text-primary bg-primary/5 flex items-center gap-1">
+                <User className="h-2.5 w-2.5" /> {room.current_guests}
+              </Badge>
+            )}
           </div>
+        ) : (
+          <div className="h-7" />
         )}
 
-        {/* Status */}
-        <div className="flex items-center gap-2">
-          <div className={`h-2.5 w-2.5 rounded-full ${sc.dotColor} ${room.status === 'ocupada' ? 'animate-pulse' : ''}`} />
-          <span className={`text-xs font-semibold ${sc.text}`}>{sc.label}</span>
+        {/* Status pill */}
+        <div className={`inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-1 rounded-full ${sc.badgeCls}`}>
+          <div className={`h-1.5 w-1.5 rounded-full ${sc.dotColor} ${room.status === 'ocupada' ? 'animate-pulse' : ''}`} />
+          {sc.label}
         </div>
       </div>
     </div>
@@ -105,7 +109,7 @@ export default function Habitaciones() {
   }, [search, statusFilter, floorFilter, typeFilter]);
 
   useEffect(() => { fetchRooms(); }, [fetchRooms]);
-  useEffect(() => { api.get('/room-types').then(r => setRoomTypes(r.data)).catch(() => {}); }, []);
+  useEffect(() => { api.get('/room-types').then(r => setRoomTypes(r.data)).catch(() => { }); }, []);
 
   const openRoom = (room) => { setSelectedRoom(room); setDrawerOpen(true); };
   const closeModal = () => { setDrawerOpen(false); setTimeout(() => setSelectedRoom(null), 300); };
@@ -223,17 +227,17 @@ export default function Habitaciones() {
           <DialogHeader><DialogTitle className="font-heading text-xl">Nueva Habitación</DialogTitle></DialogHeader>
           <div className="space-y-4">
             <div className="grid grid-cols-2 gap-3">
-              <div><Label>Número *</Label><Input value={createForm.number} onChange={(e) => setCreateForm({...createForm, number: e.target.value})} data-testid="room-number-input" /></div>
-              <div><Label>Piso</Label><Input type="number" value={createForm.floor} onChange={(e) => setCreateForm({...createForm, floor: parseInt(e.target.value) || 1})} /></div>
+              <div><Label>Número *</Label><Input value={createForm.number} onChange={(e) => setCreateForm({ ...createForm, number: e.target.value })} data-testid="room-number-input" /></div>
+              <div><Label>Piso</Label><Input type="number" value={createForm.floor} onChange={(e) => setCreateForm({ ...createForm, floor: parseInt(e.target.value) || 1 })} /></div>
             </div>
             <div>
               <Label>Tipo *</Label>
-              <Select value={createForm.room_type_id} onValueChange={(v) => setCreateForm({...createForm, room_type_id: v})}>
+              <Select value={createForm.room_type_id} onValueChange={(v) => setCreateForm({ ...createForm, room_type_id: v })}>
                 <SelectTrigger><SelectValue placeholder="Seleccionar" /></SelectTrigger>
                 <SelectContent>{roomTypes.map(t => <SelectItem key={t.id} value={t.id}>{t.name}</SelectItem>)}</SelectContent>
               </Select>
             </div>
-            <div><Label>Capacidad</Label><Input type="number" value={createForm.capacity} onChange={(e) => setCreateForm({...createForm, capacity: parseInt(e.target.value) || 1})} /></div>
+            <div><Label>Capacidad</Label><Input type="number" value={createForm.capacity} onChange={(e) => setCreateForm({ ...createForm, capacity: parseInt(e.target.value) || 1 })} /></div>
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setCreateDialog(false)} className="rounded-full">Cancelar</Button>

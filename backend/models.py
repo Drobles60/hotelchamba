@@ -32,6 +32,7 @@ class RoomInput(BaseModel):
 
 class RoomStatusInput(BaseModel):
     status: str
+    guest_count: Optional[int] = None
 
 
 class AmenityInput(BaseModel):
@@ -51,13 +52,12 @@ class RateInput(BaseModel):
     weekend_price: float = 0
 
 
-class SeasonInput(BaseModel):
-    name: str
-    start_date: str
-    end_date: str
-    multiplier: float = 1.0
-    fixed_price: float = 0
-    is_active: bool = True
+class ExpenseInput(BaseModel):
+    category: str
+    description: str
+    amount: float
+    date: str
+
 
 
 class DateOverrideInput(BaseModel):
@@ -117,9 +117,20 @@ class ServiceChargeInput(BaseModel):
 
 
 class SettingsInput(BaseModel):
+    id: Optional[str] = None
     hotel_name: str = "Casa Alma"
+
     tax_rate: float = 19.0
     currency: str = "COP"
     check_in_time: str = "15:00"
     check_out_time: str = "12:00"
     cancellation_policy: str = "Cancelación gratuita hasta 24 horas antes del check-in"
+    address: str = ""
+    phone: str = ""
+    email: str = ""
+    logo_url: str = ""
+    facebook_url: str = ""
+    instagram_url: str = ""
+    primary_color: str = ""
+    secondary_color: str = ""
+

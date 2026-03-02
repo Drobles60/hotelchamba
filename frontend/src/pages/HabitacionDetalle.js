@@ -8,8 +8,10 @@ import { Badge } from '../components/ui/badge';
 import { Checkbox } from '../components/ui/checkbox';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
 import { Label } from '../components/ui/label';
-import { ArrowLeft, BedDouble, Layers, Save, Star } from 'lucide-react';
+import { ArrowLeft, BedDouble, Layers, Save, Star, Users } from 'lucide-react';
 import { toast } from 'sonner';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from '../components/ui/dialog';
+import { Input } from '../components/ui/input';
 
 const statusStyles = {
   disponible: 'bg-emerald-100 text-emerald-700',
@@ -28,6 +30,9 @@ export default function HabitacionDetalle() {
   const [selectedAmenities, setSelectedAmenities] = useState([]);
   const [status, setStatus] = useState('');
   const [loading, setLoading] = useState(true);
+  const [guestDialog, setGuestDialog] = useState(false);
+  const [pendingStatus, setPendingStatus] = useState('');
+  const [guestCount, setGuestCount] = useState(1);
 
   useEffect(() => {
     Promise.all([
@@ -55,11 +60,23 @@ export default function HabitacionDetalle() {
     } catch { toast.error('Error al guardar amenities'); }
   };
 
-  const updateStatus = async (newStatus) => {
+  const updateStatus = async (newStatus, guests = null) => {
+    if (newStatus === 'ocupada' && guests === null) {
+      setPendingStatus(newStatus);
+      setGuestCount(room.capacity || 1);
+      setGuestDialog(true);
+      return;
+    }
+
     try {
-      await api.put(`/rooms/${id}/status`, { status: newStatus });
+      await api.put(`/rooms/${id}/status`, {
+        status: newStatus,
+        guest_count: guests
+      });
       setStatus(newStatus);
+      setRoom(prev => ({ ...prev, current_guests: guests }));
       toast.success('Estado actualizado');
+      setGuestDialog(false);
     } catch (err) { toast.error(err.response?.data?.detail || 'Error'); }
   };
 
@@ -139,6 +156,37 @@ export default function HabitacionDetalle() {
           </CardContent>
         </Card>
       </div>
+
+      <Dialog open={guestDialog} onOpenChange={setGuestDialog}>
+        <DialogContent className="rounded-3xl">
+          <DialogHeader>
+            <DialogTitle className="font-heading text-xl flex items-center gap-2">
+              <Users className="h-5 w-5 text-primary" /> Registrar Ingreso
+            </DialogTitle>
+            <DialogDescription>
+              Indique cuántas personas ingresan a la habitación {room.number}.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="py-4 space-y-4">
+            <div className="space-y-2">
+              <Label>Cantidad de Personas</Label>
+              <Input
+                type="number"
+                min="1"
+                max={room.capacity * 2}
+                value={guestCount}
+                onChange={(e) => setGuestCount(parseInt(e.target.value) || 1)}
+                className="text-lg font-bold text-center h-12 rounded-2xl border-2 focus:border-primary"
+              />
+              <p className="text-[10px] text-muted-foreground text-center">Capacidad sugerida: {room.capacity} personas</p>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setGuestDialog(false)} className="rounded-full">Cancelar</Button>
+            <Button onClick={() => updateStatus(pendingStatus, guestCount)} className="rounded-full px-8">Confirmar Ingreso</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

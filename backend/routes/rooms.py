@@ -130,9 +130,13 @@ async def update_room_status(id: str, data: RoomStatusInput, user=Depends(get_cu
     if not room:
         raise HTTPException(404, "Habitación no encontrada")
     old_status = room.get("status", "")
-    await db.rooms.update_one({"id": id}, {"$set": {"status": data.status}})
+    update_data = {"status": data.status}
+    if data.guest_count is not None:
+        update_data["current_guests"] = data.guest_count
+    
+    await db.rooms.update_one({"id": id}, {"$set": update_data})
     await log_audit(user["id"], user["name"], "cambiar_estado_habitacion", "room", id,
-                    {"room": room.get("number", ""), "old_status": old_status, "new_status": data.status})
+                    {"room": room.get("number", ""), "old_status": old_status, "new_status": data.status, "guests": data.guest_count})
     return {"message": "Estado actualizado"}
 
 

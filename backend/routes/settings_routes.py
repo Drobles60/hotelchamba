@@ -25,7 +25,8 @@ async def get_settings(user=Depends(get_current_user)):
 
 
 @router.put("")
-async def update_settings(data: SettingsInput, user=Depends(require_role("admin"))):
+async def update_settings(data: SettingsInput, user=Depends(require_role("admin", "reception"))):
+
     update = data.model_dump()
     await db.settings.update_one(
         {"id": "hotel_settings"},

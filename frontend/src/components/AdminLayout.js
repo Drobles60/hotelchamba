@@ -4,11 +4,11 @@ import { useAuth } from '../contexts/AuthContext';
 import { Button } from './ui/button';
 import { Sheet, SheetContent, SheetTrigger } from './ui/sheet';
 import { ScrollArea } from './ui/scroll-area';
-import { Separator } from './ui/separator';
 import {
   LayoutDashboard, BedDouble, Building2, Sparkles, DollarSign,
-  CalendarRange, CalendarClock, BookOpen, Receipt, Settings,
-  Menu, LogOut, ChevronRight, Hotel, Package
+  CalendarRange, CalendarClock, BookOpen, Settings,
+  Menu, LogOut, Hotel, Package, ChevronDown, ChevronRight, Bell,
+  BarChart3
 } from 'lucide-react';
 
 const navGroups = [
@@ -31,8 +31,7 @@ const navGroups = [
     label: 'Precios',
     items: [
       { to: '/tarifas', label: 'Tarifas', icon: DollarSign },
-      { to: '/temporadas', label: 'Temporadas', icon: CalendarRange },
-      { to: '/overrides-fecha', label: 'Overrides Fecha', icon: CalendarClock },
+      { to: '/overrides-fecha', label: 'Overrides', icon: CalendarClock },
     ]
   },
   {
@@ -42,85 +41,109 @@ const navGroups = [
     ]
   },
   {
-    label: 'Sistema',
+    label: 'Finanzas',
     items: [
-      { to: '/configuracion', label: 'Configuración', icon: Settings },
+      { to: '/reportes', label: 'Reportes y Caja', icon: BarChart3 },
     ]
   },
 ];
 
-function NavContent({ onClose }) {
+function NavItem({ item, onClose }) {
   const location = useLocation();
+  const isActive = location.pathname === item.to || location.pathname.startsWith(item.to + '/');
+  const Icon = item.icon;
+
+  return (
+    <Link
+      to={item.to}
+      onClick={onClose}
+      data-testid={`nav-${item.to.slice(1)}`}
+      className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all duration-200 group relative ${isActive
+        ? 'bg-white/10 text-white shadow-sm'
+        : 'text-white/55 hover:bg-white/8 hover:text-white/90'
+        }`}
+    >
+      {isActive && (
+        <span className="absolute left-0 top-1/2 -translate-y-1/2 w-0.5 h-5 bg-white rounded-r-full" />
+      )}
+      <Icon className={`h-4 w-4 flex-shrink-0 transition-colors ${isActive ? 'text-white' : 'text-white/50 group-hover:text-white/80'}`} strokeWidth={isActive ? 2 : 1.5} />
+      <span>{item.label}</span>
+      {isActive && <ChevronRight className="h-3 w-3 ml-auto opacity-60" />}
+    </Link>
+  );
+}
+
+function NavContent({ onClose }) {
   const { user, logout } = useAuth();
 
   return (
-    <div className="flex flex-col h-full">
-      <div className="p-6">
-        <Link to="/dashboard" className="flex items-center gap-3" onClick={onClose}>
-          <Hotel className="h-8 w-8 text-primary" strokeWidth={1.5} />
+    <div className="flex flex-col h-full sidebar-dark">
+      {/* Logo */}
+      <div className="px-5 pt-6 pb-5">
+        <Link to="/dashboard" className="flex items-center gap-3 group" onClick={onClose}>
+          <div className="h-9 w-9 rounded-xl bg-white/10 flex items-center justify-center group-hover:bg-white/15 transition-colors">
+            <Hotel className="h-5 w-5 text-white" strokeWidth={1.5} />
+          </div>
           <div>
-            <h2 className="font-heading text-xl font-bold text-foreground tracking-tight">Casa Alma</h2>
-            <p className="text-xs text-muted-foreground tracking-wide uppercase">Hotel Management</p>
+            <h2 className="font-heading text-base font-bold text-white tracking-tight leading-none">Casa Alma</h2>
+            <p className="text-[10px] text-white/40 tracking-widest uppercase mt-0.5">Hotel Management</p>
           </div>
         </Link>
       </div>
 
-      <Separator />
-
-      <ScrollArea className="flex-1 px-3 py-4">
-        {navGroups.map((group) => (
-          <div key={group.label} className="mb-4">
-            <p className="px-3 mb-2 text-xs font-semibold tracking-widest uppercase text-muted-foreground">
-              {group.label}
-            </p>
-            {group.items.map((item) => {
-              const isActive = location.pathname === item.to || location.pathname.startsWith(item.to + '/');
-              const Icon = item.icon;
-              return (
-                <Link
-                  key={item.to}
-                  to={item.to}
-                  onClick={onClose}
-                  data-testid={`nav-${item.to.slice(1)}`}
-                  className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all duration-200 mb-0.5 group ${
-                    isActive
-                      ? 'bg-primary/10 text-primary'
-                      : 'text-muted-foreground hover:bg-muted hover:text-foreground'
-                  }`}
-                >
-                  <Icon className="h-4 w-4" strokeWidth={1.5} />
-                  <span>{item.label}</span>
-                  {isActive && <ChevronRight className="h-3 w-3 ml-auto" />}
-                </Link>
-              );
-            })}
-          </div>
-        ))}
+      {/* Nav */}
+      <ScrollArea className="flex-1 px-3">
+        <div className="space-y-5 pb-4">
+          {navGroups.map((group) => (
+            <div key={group.label}>
+              <p className="px-3 mb-1.5 text-[10px] font-semibold tracking-widest uppercase text-white/30">
+                {group.label}
+              </p>
+              <div className="space-y-0.5">
+                {group.items.map((item) => (
+                  <NavItem key={item.to} item={item} onClose={onClose} />
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
       </ScrollArea>
 
-      <Separator />
+      {/* Bottom: settings + user */}
+      <div className="px-3 pb-4 space-y-2">
+        <Link
+          to="/configuracion"
+          data-testid="nav-configuracion"
+          onClick={onClose}
+          className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-white/50 hover:bg-white/8 hover:text-white/90 transition-all duration-200"
+        >
+          <Settings className="h-4 w-4" strokeWidth={1.5} />
+          <span>Configuración</span>
+        </Link>
 
-      <div className="p-4">
-        <div className="flex items-center gap-3 mb-3 px-2">
-          <div className="h-9 w-9 rounded-full bg-primary/10 flex items-center justify-center">
-            <span className="text-sm font-bold text-primary">
+        <div className="h-px bg-white/10 mx-1" />
+
+        <div className="flex items-center gap-3 px-3 py-2">
+          <div className="h-8 w-8 rounded-lg bg-gradient-to-br from-blue-500 to-violet-600 flex items-center justify-center flex-shrink-0">
+            <span className="text-xs font-bold text-white">
               {user?.name?.charAt(0)?.toUpperCase()}
             </span>
           </div>
           <div className="min-w-0 flex-1">
-            <p className="text-sm font-medium truncate">{user?.name}</p>
-            <p className="text-xs text-muted-foreground capitalize">{user?.role === 'admin' ? 'Administrador' : 'Recepción'}</p>
+            <p className="text-sm font-medium text-white/90 truncate leading-none">{user?.name}</p>
+            <p className="text-[11px] text-white/40 capitalize mt-0.5">
+              {user?.role === 'admin' ? 'Administrador' : 'Recepción'}
+            </p>
           </div>
+          <button
+            onClick={() => { logout(); onClose?.(); }}
+            data-testid="logout-btn"
+            className="h-8 w-8 rounded-lg flex items-center justify-center text-white/35 hover:bg-white/10 hover:text-white/80 transition-all"
+            title="Cerrar sesión"
+          >
+            <LogOut className="h-3.5 w-3.5" strokeWidth={1.5} />
+          </button>
         </div>
-        <Button
-          variant="ghost"
-          className="w-full justify-start gap-2 text-muted-foreground hover:text-destructive"
-          onClick={() => { logout(); onClose?.(); }}
-          data-testid="logout-btn"
-        >
-          <LogOut className="h-4 w-4" strokeWidth={1.5} />
-          Cerrar sesión
-        </Button>
       </div>
     </div>
   );
@@ -132,34 +155,35 @@ export function AdminLayout() {
   return (
     <div className="min-h-screen flex bg-background">
       {/* Desktop sidebar */}
-      <aside className="hidden lg:flex w-64 flex-col border-r bg-card fixed inset-y-0 left-0 z-30">
+      <aside className="hidden lg:flex w-60 flex-col border-r border-white/5 fixed inset-y-0 left-0 z-30 shadow-2xl sidebar-dark">
         <NavContent />
       </aside>
 
       {/* Mobile sidebar */}
       <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
-        <SheetContent side="left" className="p-0 w-72">
+        <SheetContent side="left" className="p-0 w-60 border-0">
           <NavContent onClose={() => setMobileOpen(false)} />
         </SheetContent>
       </Sheet>
 
       {/* Main content */}
-      <main className="flex-1 lg:ml-64 min-h-screen">
+      <main className="flex-1 lg:ml-60 min-h-screen flex flex-col">
         {/* Mobile top bar */}
-        <header className="lg:hidden flex items-center justify-between px-4 py-3 border-b bg-card sticky top-0 z-20">
+        <header className="lg:hidden flex items-center justify-between px-4 py-3 border-b bg-card sticky top-0 z-20 shadow-sm">
           <div className="flex items-center gap-3">
             <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
               <SheetTrigger asChild>
-                <Button variant="ghost" size="icon" data-testid="mobile-menu-btn">
+                <Button variant="ghost" size="icon" className="h-9 w-9" data-testid="mobile-menu-btn">
                   <Menu className="h-5 w-5" />
                 </Button>
               </SheetTrigger>
             </Sheet>
-            <span className="font-heading font-bold text-lg">Casa Alma</span>
+            <span className="font-heading font-bold text-base">Casa Alma</span>
           </div>
         </header>
 
-        <div className="p-4 md:p-8 lg:p-12 animate-fade-in">
+        {/* Page content area */}
+        <div className="flex-1 p-5 md:p-8 max-w-screen-2xl w-full mx-auto animate-fade-in">
           <Outlet />
         </div>
       </main>

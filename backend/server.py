@@ -14,7 +14,6 @@ from routes.room_types import router as room_types_router
 from routes.rooms import router as rooms_router
 from routes.amenities import router as amenities_router
 from routes.rates import router as rates_router
-from routes.seasons import router as seasons_router
 from routes.date_overrides import router as date_overrides_router
 from routes.catalog import router as catalog_router
 from routes.reservations import router as reservations_router
@@ -26,6 +25,7 @@ from routes.products import router as products_router
 from routes.consumptions import router as consumptions_router
 from routes.housekeeping import router as housekeeping_router
 from routes.audit_routes import router as audit_router
+from routes.report_routes import router as reports_router
 
 app = FastAPI(title="Casa Alma - Hotel Management API", version="1.0.0")
 
@@ -42,7 +42,6 @@ app.include_router(room_types_router)
 app.include_router(rooms_router)
 app.include_router(amenities_router)
 app.include_router(rates_router)
-app.include_router(seasons_router)
 app.include_router(date_overrides_router)
 app.include_router(catalog_router)
 app.include_router(reservations_router)
@@ -54,6 +53,7 @@ app.include_router(products_router)
 app.include_router(consumptions_router)
 app.include_router(housekeeping_router)
 app.include_router(audit_router)
+app.include_router(reports_router)
 
 
 from seed import seed

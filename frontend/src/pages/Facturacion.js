@@ -13,10 +13,11 @@ import { ArrowLeft, Receipt, DollarSign, Plus, CreditCard, Banknote, Download, T
 import { toast } from 'sonner';
 
 const invoiceStatusMap = {
-  pendiente: { label: 'Pendiente', style: 'bg-amber-100 text-amber-700' },
-  parcial: { label: 'Pago Parcial', style: 'bg-blue-100 text-blue-700' },
-  pagado: { label: 'Pagado', style: 'bg-emerald-100 text-emerald-700' },
+  pendiente: { label: 'Pendiente', style: 'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-400' },
+  parcial: { label: 'Pago Parcial', style: 'bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-400' },
+  pagado: { label: 'Pagado', style: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-400' },
 };
+
 
 const serviceCategories = [
   { value: 'minibar', label: 'Minibar', icon: Coffee },
@@ -47,19 +48,20 @@ export default function Facturacion() {
   useEffect(() => { fetchInvoice(); }, [reservaId]);
 
   const handlePayment = async () => {
+    if (!payForm.method) { toast.error('Debe seleccionar un método de pago'); return; }
     if (!payForm.amount || payForm.amount <= 0) { toast.error('Ingrese un monto válido'); return; }
     try {
       await api.post('/invoices/payments', { invoice_id: invoice.id, ...payForm });
       toast.success('Pago registrado exitosamente');
       setPayDialog(false);
-      setPayForm({ method: 'efectivo', amount: 0, notes: '' });
+      setPayForm({ method: '', amount: 0, notes: '' });
       fetchInvoice();
     } catch (err) { toast.error(err.response?.data?.detail || 'Error'); }
   };
 
   const handleQuickPay = (percentage) => {
     const amount = Math.round(invoice.balance * percentage / 100);
-    setPayForm({ method: 'efectivo', amount, notes: percentage === 100 ? 'Pago total' : `Pago ${percentage}%` });
+    setPayForm({ method: '', amount, notes: percentage === 100 ? 'Pago total' : `Pago ${percentage}%` });
     setPayDialog(true);
   };
 
@@ -74,10 +76,16 @@ export default function Facturacion() {
     } catch (err) { toast.error(err.response?.data?.detail || 'Error'); }
   };
 
-  const handleRemoveCharge = async (chargeId) => {
+  const handleRemoveCharge = async (chargeId, type = 'service') => {
     try {
-      await api.delete(`/service-charges/${chargeId}`);
-      toast.success('Cargo eliminado');
+      if (type === 'consumption') {
+        const roomId = room?.id;
+        if (!roomId) throw new Error("No room ID");
+        await api.delete(`/rooms/${roomId}/consumptions/${chargeId}`);
+      } else {
+        await api.delete(`/service-charges/${chargeId}`);
+      }
+      toast.success(type === 'consumption' ? 'Consumo eliminado' : 'Cargo eliminado');
       fetchInvoice();
     } catch { toast.error('Error al eliminar'); }
   };
@@ -235,7 +243,37 @@ export default function Facturacion() {
                       <div className="col-span-1 text-right">
                         {!isPaid && (
                           <Button variant="ghost" size="icon" className="h-7 w-7 opacity-0 group-hover:opacity-100 text-destructive transition-opacity"
-                            onClick={() => handleRemoveCharge(item.id)} data-testid={`remove-charge-${item.id}`}>
+                            onClick={() => handleRemoveCharge(item.id, 'service')} data-testid={`remove-charge-${item.id}`}>
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </Button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+
+                {/* Consumption charges */}
+                {invoice.line_items?.filter(i => i.type === 'consumption').map((item) => {
+                  return (
+                    <div key={item.id} className="grid grid-cols-12 gap-2 items-center py-3 px-3 hover:bg-muted/30 rounded-lg transition-colors group" data-testid={`consumption-charge-${item.id}`}>
+                      <div className="col-span-5">
+                        <div className="flex items-center gap-2">
+                          <div className="h-8 w-8 rounded-lg bg-orange-500/10 flex items-center justify-center shrink-0">
+                            <ShoppingCart className="h-4 w-4 text-orange-500" strokeWidth={1.5} />
+                          </div>
+                          <div className="min-w-0">
+                            <p className="font-medium text-sm truncate">{item.description}</p>
+                            <p className="text-xs text-muted-foreground capitalize">Consumo ({item.detail})</p>
+                          </div>
+                        </div>
+                      </div>
+                      <div className="col-span-2 text-center text-sm">{item.quantity}</div>
+                      <div className="col-span-2 text-right text-sm">{formatCOP(item.unit_price)}</div>
+                      <div className="col-span-2 text-right font-semibold text-sm">{formatCOP(item.total)}</div>
+                      <div className="col-span-1 text-right">
+                        {!isPaid && (
+                          <Button variant="ghost" size="icon" className="h-7 w-7 opacity-0 group-hover:opacity-100 text-destructive transition-opacity"
+                            onClick={() => handleRemoveCharge(item.id, 'consumption')} data-testid={`remove-consumption-${item.id}`}>
                             <Trash2 className="h-3.5 w-3.5" />
                           </Button>
                         )}
@@ -330,7 +368,7 @@ export default function Facturacion() {
                       25% ({formatCOP(Math.round(invoice.balance * 0.25))})
                     </Button>
                   </div>
-                  <Button variant="outline" className="w-full rounded-full gap-2" onClick={() => { setPayForm({ method: 'efectivo', amount: 0, notes: '' }); setPayDialog(true); }} data-testid="custom-pay-btn">
+                  <Button variant="outline" className="w-full rounded-full gap-2" onClick={() => { setPayForm({ method: '', amount: 0, notes: '' }); setPayDialog(true); }} data-testid="custom-pay-btn">
                     <CreditCard className="h-4 w-4" /> Otro Monto
                   </Button>
                 </div>
@@ -391,17 +429,17 @@ export default function Facturacion() {
           <div className="space-y-4">
             <div>
               <Label>Categoría</Label>
-              <Select value={chargeForm.category} onValueChange={(v) => setChargeForm({...chargeForm, category: v})}>
+              <Select value={chargeForm.category} onValueChange={(v) => setChargeForm({ ...chargeForm, category: v })}>
                 <SelectTrigger data-testid="charge-category-select"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   {serviceCategories.map(c => <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>)}
                 </SelectContent>
               </Select>
             </div>
-            <div><Label>Descripción *</Label><Input placeholder="Ej: Botella de agua, Cena buffet..." value={chargeForm.description} onChange={(e) => setChargeForm({...chargeForm, description: e.target.value})} data-testid="charge-description-input" /></div>
+            <div><Label>Descripción *</Label><Input placeholder="Ej: Botella de agua, Cena buffet..." value={chargeForm.description} onChange={(e) => setChargeForm({ ...chargeForm, description: e.target.value })} data-testid="charge-description-input" /></div>
             <div className="grid grid-cols-2 gap-3">
-              <div><Label>Cantidad</Label><Input type="number" min="1" value={chargeForm.quantity} onChange={(e) => setChargeForm({...chargeForm, quantity: parseInt(e.target.value) || 1})} data-testid="charge-qty-input" /></div>
-              <div><Label>Precio Unitario (COP)</Label><Input type="number" value={chargeForm.unit_price} onChange={(e) => setChargeForm({...chargeForm, unit_price: parseFloat(e.target.value) || 0})} data-testid="charge-price-input" /></div>
+              <div><Label>Cantidad</Label><Input type="number" min="1" value={chargeForm.quantity} onChange={(e) => setChargeForm({ ...chargeForm, quantity: parseInt(e.target.value) || 1 })} data-testid="charge-qty-input" /></div>
+              <div><Label>Precio Unitario (COP)</Label><Input type="number" value={chargeForm.unit_price} onChange={(e) => setChargeForm({ ...chargeForm, unit_price: parseFloat(e.target.value) || 0 })} data-testid="charge-price-input" /></div>
             </div>
             {chargeForm.unit_price > 0 && (
               <div className="bg-muted/50 rounded-lg p-3 text-sm flex justify-between">
@@ -423,40 +461,27 @@ export default function Facturacion() {
           <DialogHeader><DialogTitle className="font-heading text-xl">Registrar Pago</DialogTitle></DialogHeader>
           <div className="space-y-4">
             <div>
-              <Label>Método de Pago</Label>
-              <div className="grid grid-cols-3 gap-2 mt-2">
-                {[
-                  { value: 'efectivo', label: 'Efectivo', icon: Banknote },
-                  { value: 'tarjeta', label: 'Tarjeta', icon: CreditCard },
-                  { value: 'transferencia', label: 'Transfer.', icon: Wallet },
-                ].map(m => (
-                  <Button key={m.value} variant={payForm.method === m.value ? 'default' : 'outline'}
-                    className={`rounded-xl h-auto py-3 flex-col gap-1 ${payForm.method === m.value ? '' : ''}`}
-                    onClick={() => setPayForm({...payForm, method: m.value})} data-testid={`pay-method-${m.value}`}>
-                    <m.icon className="h-5 w-5" />
-                    <span className="text-xs">{m.label}</span>
-                  </Button>
-                ))}
-              </div>
-              <div className="grid grid-cols-2 gap-2 mt-2">
-                {[
-                  { value: 'nequi', label: 'Nequi' },
-                  { value: 'daviplata', label: 'Daviplata' },
-                ].map(m => (
-                  <Button key={m.value} variant={payForm.method === m.value ? 'default' : 'outline'}
-                    className="rounded-xl" onClick={() => setPayForm({...payForm, method: m.value})} data-testid={`pay-method-${m.value}`}>
-                    {m.label}
-                  </Button>
-                ))}
-              </div>
+              <Label>Método de Pago *</Label>
+              <Select value={payForm.method} onValueChange={(v) => setPayForm({ ...payForm, method: v })}>
+                <SelectTrigger className={!payForm.method ? "text-muted-foreground" : ""} data-testid="payment-method-select">
+                  <SelectValue placeholder="Seleccione un método..." />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="efectivo">Efectivo</SelectItem>
+                  <SelectItem value="tarjeta">Tarjeta de Crédito/Débito</SelectItem>
+                  <SelectItem value="transferencia">Transferencia Bancaria</SelectItem>
+                  <SelectItem value="nequi">Nequi</SelectItem>
+                  <SelectItem value="daviplata">Daviplata</SelectItem>
+                </SelectContent>
+              </Select>
             </div>
             <div>
               <Label>Monto (COP)</Label>
-              <Input type="number" value={payForm.amount} onChange={(e) => setPayForm({...payForm, amount: parseFloat(e.target.value) || 0})}
+              <Input type="number" value={payForm.amount} onChange={(e) => setPayForm({ ...payForm, amount: parseFloat(e.target.value) || 0 })}
                 className="text-xl font-bold text-center h-14" data-testid="payment-amount-input" />
               <p className="text-xs text-muted-foreground mt-1 text-center">Saldo pendiente: {formatCOP(invoice.balance)}</p>
             </div>
-            <div><Label>Notas (opcional)</Label><Input value={payForm.notes} onChange={(e) => setPayForm({...payForm, notes: e.target.value})} placeholder="Referencia, número de aprobación..." /></div>
+            <div><Label>Notas (opcional)</Label><Input value={payForm.notes} onChange={(e) => setPayForm({ ...payForm, notes: e.target.value })} placeholder="Referencia, número de aprobación..." /></div>
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setPayDialog(false)} className="rounded-full">Cancelar</Button>
